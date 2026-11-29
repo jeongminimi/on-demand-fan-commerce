@@ -1,19 +1,23 @@
 # On-Demand Fan Commerce
 
 K-POP 팬의 관심사와 활동 맥락을 반영하는 포트폴리오 프로젝트입니다.
-단순히 상품을 나열하는 대신, **n8n 자동화 파이프라인이 아티스트의 최신 뉴스 맥락을 분석하고, 사용자의 관심사에 맞춰 굿즈를 추천**하는 흐름을 React로 시각화했습니다.
+**최근 아티스트 뉴스와 같은 아티스트의 등록 상품을 연결**하고, 근거 기사와 실제 수집 시각을 React 화면에 표시합니다.
 
 - **배포:** https://jeongminimi.github.io/on-demand-fan-commerce
 - **상세 제작 문서:** [docs/portfolio-build.md](docs/portfolio-build.md)
 
-> 배포 사이트의 AI 기능은 n8n 서버가 https로 연결되어 있을 때만 동작합니다. 연결되지 않은 경우에는 기본 데이터(Fallback)가 표시됩니다.
+> Algorithm's Choice는 GitHub Actions에서 6시간마다 Google News RSS를 수집해 배포합니다. 멤버 AI 뉴스 브리핑은 별도의 n8n 연결을 사용합니다.
 
 ## 핵심 기능
 
-### 1. Algorithm's Choice: 맥락 + 개인화 굿즈 추천
-- 아티스트의 최근 7일 기사에서 팬덤 접점 맥락(투어, 화보, 컴백 등)을 Gemini가 찾아 공식 굿즈와 1:1로 연결합니다.
-- 여기에 **선택한 아티스트와 장바구니 내용**을 반영해 사용자마다 다른 순서와 추천 문구를 보여줍니다.
-- 뉴스 맥락은 아티스트별로 하루 1회만 AI를 호출하고 캐시합니다. 개인화는 요청마다 AI 호출 없이 계산합니다.
+### 1. Algorithm's Choice
+- 최근 7일 기사 제목·언론사·발행일·원문 링크를 수집합니다.
+- 제목의 공연·컴백·멤버십·컬렉션 키워드와 같은 아티스트의 상품을 연결합니다. 추천 이유는 규칙 기반으로 작성하며 실제 착용이나 사용을 추정하지 않습니다.
+- 개별 상품이 등록되지 않은 TXT는 공식 상품 목록으로 연결합니다. 가격은 등록 가격이며 실시간 판매가·재고를 수집하지 않습니다.
+- GitHub Actions가 한국 시간 03시·09시·15시·21시에 수집을 시도합니다. 예약 실행은 지연될 수 있습니다.
+- 일부 수집에 실패하면 캐시의 마지막 성공 데이터 중 최근 7일 기사만 유지하고 실패 상태를 표시합니다.
+- 새로고침 버튼은 마지막 배포된 수집 결과를 다시 조회합니다. 브라우저는 5분마다 결과를 확인합니다.
+- 검증 명령은 `node scripts/update-curation.mjs --test`, 수집 명령은 `node scripts/update-curation.mjs`입니다. 생성 결과는 `public/data/curation.json`에 저장됩니다.
 
 ### 2. 멤버 AI 뉴스 브리핑
 - 멤버 카드를 열면 해당 멤버의 최근 30일 기사를 검색해 AI가 활동 태그, 헤드라인, 요약, 응원 문구를 생성합니다.
@@ -36,10 +40,8 @@ K-POP 팬의 관심사와 활동 맥락을 반영하는 포트폴리오 프로�
 
 ```
 [React]                                [n8n]
-Home.js ──POST /curation──────────▶ 사용자 신호 점수 → 맥락 캐시 조회
-  (아티스트, 장바구니, 카탈로그)          ├ 적중 → 캐시 맥락
-                                        └ 미적중 → News RSS → Gemini 맥락↔굿즈 매핑 → 캐시 저장
-                                        → 개인화 재정렬 → 응답
+GitHub Actions ──Google News RSS → 기사 날짜·아티스트 검증 → 상품 연결
+  → public/data/curation.json → React CurationSection
 
 ArtistDetail.js ──GET /member-news──▶ 브리핑 캐시 조회
   (아티스트, 멤버)                       ├ 적중 → 캐시 브리핑
