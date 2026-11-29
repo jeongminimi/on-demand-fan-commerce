@@ -67,8 +67,6 @@ export default function Home() {
   };
 
   // ==========================================
-  // 현재 선택한 아티스트의 뉴스·상품 연결 결과를 표시합니다.
-  const selectedArtist = artistsData[activeStarIdx] || artistsData[0];
 
   const quickMenus = [
     {
@@ -488,7 +486,7 @@ export default function Home() {
           </Row>
         </section>
 
-        <CurationSection artist={selectedArtist} />
+        <CurationSection />
       </Container>
       {/* 7. FOOTER */}
       <footer
