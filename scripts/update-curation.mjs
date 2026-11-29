@@ -1,3 +1,4 @@
+import { sameNews, selectCurationItems } from '../src/utils/curation.mjs';
 import { readFile, writeFile, mkdir } from 'node:fs/promises';
 import assert from 'node:assert/strict';
 
@@ -44,17 +45,16 @@ export function parseArticles(xml, artistId, now = Date.now()) {
 }
 export function matchProducts(artistId, articles, catalog) {
   const candidates = catalog.filter(product => product.artistId === artistId);
-  const used = new Set();
   const picks = [];
   for (const article of articles) {
+    if (picks.some(item => sameNews(item.article, article))) continue;
     if (/소송|분쟁|손실|재판|혐의|사망|사고|논란|제쳤|누르고|고발|가처분|구속/.test(article.title)) continue;
     const context = categories.find(category => category.pattern.test(article.title));
     if (!context) continue;
-    const product = candidates.find(product => product.category === context.id && !used.has(product.id))
-      || candidates.find(product => product.category === 'CATALOG' && !used.has(product.id))
-      || (context.id === 'CONCERT' && candidates.find(product => product.category === 'ALBUM' && !used.has(product.id)));
+    const product = candidates.find(product => product.category === context.id)
+      || candidates.find(product => product.category === 'CATALOG')
+      || (context.id === 'CONCERT' && candidates.find(product => product.category === 'ALBUM'));
     if (!product) continue;
-    used.add(product.id);
     picks.push({ id: article.url + '#' + product.id, artistId, article, product,
       category: context.label,
       reason: product.category === 'CATALOG'
@@ -123,7 +123,20 @@ function test() {
   assert.equal(matchProducts('txt', articles, catalog).length, 0);
   assert.equal(matchProducts('seventeen', [{ ...articles[0], title: '세븐틴 컴백 관련 손실 논란' }], catalog).length, 0);
   assert.equal(matchProducts('seventeen', [{ ...articles[0], title: '세븐틴 콘서트 발표' }], catalog)[0].product.id, 'right');
-  console.log('RSS freshness, deduplication, invalid responses and artist matching passed');
+  const differentNews = { ...articles[0], url: 'https://example.com/second', title: '세븐틴 정규 음반 빌보드 차트 진입' };
+  assert.equal(matchProducts('seventeen', [...articles, differentNews], catalog).length, 2);
+  assert.equal(matchProducts('seventeen', [...articles, { ...articles[0], url: 'https://example.com/duplicate' }], catalog).length, 1);
+  const fixture = (artistId, article) => ({ id: article.url, artistId, article, product: { id: 'p', artistId } });
+  const groups = [{ id: 'seventeen', name: '세븐틴' }, { id: 'bts', name: 'BTS' }];
+  const feed = { artists: {
+    seventeen: { items: [fixture('seventeen', articles[0]), fixture('seventeen', differentNews)] },
+    bts: { items: [fixture('bts', { ...articles[0], url: 'https://example.com/bts', title: 'BTS 월드투어 새로운 공연 일정' })] },
+  } };
+  assert.deepEqual(selectCurationItems(feed, groups, 'all', now).map(item => item.artistId), ['seventeen', 'bts']);
+  assert.equal(selectCurationItems(feed, groups, 'seventeen', now).length, 2);
+  assert.equal(selectCurationItems(feed, groups, 'all', now + WINDOW_MS * 2).length, 0);
+  assert.equal(selectCurationItems({ artists: { seventeen: { items: 'invalid' } } }, groups, 'all', now).length, 0);
+  console.log('RSS freshness, distinct news, artist filtering and two-card selection passed');
 }
 if (process.argv.includes('--test')) test();
 else await update();
