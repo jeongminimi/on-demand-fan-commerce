@@ -1,9 +1,10 @@
+import artistsData from '../data/artists.json';
+import { selectCurationItems } from '../utils/curation.mjs';
 import React, { useEffect, useState } from 'react';
-import { Alert, Badge, Button, Col, Row, Spinner } from 'react-bootstrap';
+import { Alert, Badge, Button, Col, Form, Row, Spinner } from 'react-bootstrap';
 import { Link } from 'react-router-dom';
 import { FaExternalLinkAlt, FaFire, FaSyncAlt } from 'react-icons/fa';
 
-const WEEK = 7 * 24 * 60 * 60 * 1000;
 const assetPath = path => /^https?:\/\//.test(path) ? path : process.env.PUBLIC_URL + '/' + path.replace(/^\.?\//, '');
 const formatDate = value => new Date(value).toLocaleString('ko-KR', { timeZone: 'Asia/Seoul', month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' });
 
@@ -13,7 +14,8 @@ function ProductImage({ product }) {
   return <img src={assetPath(product.img)} alt={product.name} className="rounded flex-shrink-0" style={{ width: 76, height: 76, objectFit: 'contain', background: '#fff' }} onError={() => setFailed(true)} />;
 }
 
-export default function CurationSection({ artist }) {
+export default function CurationSection() {
+  const [selection, setSelection] = useState('all');
   const [feed, setFeed] = useState(null);
   const [loading, setLoading] = useState(true);
   const [failed, setFailed] = useState(false);
@@ -43,13 +45,14 @@ export default function CurationSection({ artist }) {
     return () => { active = false; clearTimeout(timeout); controller.abort(); };
   }, [refresh]);
 
-  const entry = feed?.artists?.[artist.id];
-  const items = (entry?.items || []).filter(item => item.artistId === artist.id
-    && item.product?.artistId === artist.id && item.article?.url
-    && Date.parse(item.article.publishedAt) >= Date.now() - WEEK
-    && Date.parse(item.article.publishedAt) <= Date.now() + 300000);
-  const stale = failed || entry?.status === 'unavailable'
-    || (entry?.collectedAt && Date.now() - Date.parse(entry.collectedAt) > 8 * 60 * 60 * 1000);
+  const selectedArtist = artistsData.find(artist => artist.id === selection);
+  const entries = artistsData.filter(artist => selection === 'all' || artist.id === selection)
+    .map(artist => feed?.artists?.[artist.id]).filter(Boolean);
+  const collectedAt = entries.map(entry => entry.collectedAt).filter(Boolean).sort().pop();
+  const articleCount = entries.reduce((total, entry) => total + (entry.articleCount || 0), 0);
+  const items = selectCurationItems(feed, artistsData, selection);
+  const stale = failed || entries.some(entry => entry.status === 'unavailable'
+    || (entry.collectedAt && Date.now() - Date.parse(entry.collectedAt) > 8 * 60 * 60 * 1000));
 
   return (
     <section id="ai-curation" className="mb-5 pt-4">
@@ -57,11 +60,15 @@ export default function CurationSection({ artist }) {
         <div>
           <div className="d-flex align-items-center gap-2 mb-1 text-primary small fw-bold"><FaFire className="text-danger" /> MERCH SMART-PICKED JUST FOR YOU</div>
           <h2 className="fw-bold text-white mb-2">Algorithm's Choice</h2>
-          <p className="text-secondary small mb-0">{artist.name}의 최근 7일 뉴스와 관련 상품</p>
+          <p className="text-secondary small mb-0">{selectedArtist ? selectedArtist.name + '의 최근 7일 뉴스와 관련 상품' : 'Popular this week · 7개 아티스트의 최근 소식과 관련 상품'}</p>
         </div>
-        <div className="d-flex align-items-center gap-3">
+        <div className="d-flex flex-wrap align-items-center gap-3">
+          <Form.Select aria-label="추천 아티스트" size="sm" className="bg-dark text-light border-secondary" style={{ width: 190 }} value={selection} onChange={event => setSelection(event.target.value)}>
+            <option value="all">전체 아티스트</option>
+            {artistsData.map(artist => <option key={artist.id} value={artist.id}>{artist.name}</option>)}
+          </Form.Select>
           <span className="text-secondary small" aria-live="polite">
-            {loading ? '최신 결과 확인 중' : entry?.collectedAt ? (stale ? '마지막 성공 수집 · ' : '뉴스 수집 · ') + formatDate(entry.collectedAt) : '수집 결과 확인 필요'}
+            {loading ? '최신 결과 확인 중' : collectedAt ? (stale ? '마지막 성공 수집 · ' : '뉴스 수집 · ') + formatDate(collectedAt) : '수집 결과 확인 필요'}
           </span>
           <Button variant="outline-secondary" size="sm" disabled={loading} className="rounded-circle p-2 text-info" title="수집 결과 새로고침" onClick={() => setRefresh(value => value + 1)}>
             {loading ? <Spinner size="sm" animation="border" /> : <FaSyncAlt size={12} />}
@@ -70,12 +77,14 @@ export default function CurationSection({ artist }) {
       </div>
       {stale && <Alert variant="warning" className="small">새 수집 결과를 확인하지 못했습니다. 마지막으로 확보한 최근 7일 데이터를 표시합니다.</Alert>}
       {!items.length && !loading && <div role="status" className="glow-card p-4 text-secondary">
-        {failed || entry?.status === 'unavailable' || !entry ? '뉴스 수집에 연결하지 못했습니다. 잠시 후 다시 확인해 주세요.' : entry.articleCount ? '최근 기사와 연결할 수 있는 등록 상품이 아직 없습니다.' : '최근 7일 내 확인된 기사가 없습니다.'}
+        {failed || entries.some(entry => entry.status === 'unavailable') || !entries.length ? '뉴스 수집에 연결하지 못했습니다. 잠시 후 다시 확인해 주세요.' : articleCount ? '최근 기사와 연결할 수 있는 등록 상품이 아직 없습니다.' : '최근 7일 내 확인된 기사가 없습니다.'}
       </div>}
       {!items.length && loading && <p role="status" className="text-secondary py-4">최근 뉴스와 상품을 확인하고 있습니다.</p>}
+      {items.length === 1 && !loading && <p role="status" className="text-secondary small">현재 연결 가능한 소식은 1건입니다.</p>}
       <Row xs={1} md={2} className="g-4">
         {items.map(item => <Col key={item.id}>
           <article className="glow-card p-4 h-100 d-flex flex-column">
+            <div className="text-info small fw-semibold mb-2">{item.artistName}</div>
             <div className="d-flex justify-content-between align-items-start gap-2 mb-3">
               <Badge className="badge-ai">{item.category}</Badge>
               <small className="text-secondary">{formatDate(item.article.publishedAt)}</small>
