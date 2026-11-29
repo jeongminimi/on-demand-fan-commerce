@@ -1,3 +1,4 @@
+import { recommendProduct } from '../src/utils/recommendation.mjs';
 import { sameNews, selectCurationItems } from '../src/utils/curation.mjs';
 import { readFile, writeFile, mkdir } from 'node:fs/promises';
 import assert from 'node:assert/strict';
@@ -9,12 +10,6 @@ const aliases = {
   bts: ['방탄소년단', 'BTS'], enhypen: ['엔하이픈', 'ENHYPEN'],
   newjeans: ['뉴진스', 'NewJeans'], le_sserafim: ['르세라핌', 'LE SSERAFIM'], illit: ['아일릿', 'ILLIT'],
 };
-const categories = [
-  { id: 'CONCERT', label: '공연·투어', pattern: /콘서트|투어|공연|무대|concert|tour|festival/i },
-  { id: 'ALBUM', label: '음반·컴백', pattern: /앨범|컴백|신곡|음반|발매|차트|빌보드|뮤직비디오|album|comeback|release|billboard/i },
-  { id: 'MEMBERSHIP', label: '팬미팅·멤버십', pattern: /팬미팅|멤버십|팬클럽|팬사인회|fanmeeting|membership|fansign/i },
-  { id: 'COLLECTION', label: '포토카드·컬렉션', pattern: /포토카드|화보|photocard|collection/i },
-];
 function decode(value) {
   return value.replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1')
     .replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(Number(n)))
@@ -41,28 +36,15 @@ export function parseArticles(xml, artistId, now = Date.now()) {
     seen.add(title);
     articles.push({ title, url, publisher, publishedAt: new Date(date).toISOString() });
   }
-  return articles.sort((a, b) => b.publishedAt.localeCompare(a.publishedAt)).slice(0, 20);
+  return articles.sort((a, b) => b.publishedAt.localeCompare(a.publishedAt)).slice(0, 50);
 }
 export function matchProducts(artistId, articles, catalog) {
-  const candidates = catalog.filter(product => product.artistId === artistId);
   const picks = [];
   for (const article of articles) {
     if (picks.some(item => sameNews(item.article, article))) continue;
-    if (/소송|분쟁|손실|재판|혐의|사망|사고|논란|제쳤|누르고|고발|가처분|구속/.test(article.title)) continue;
-    const context = categories.find(category => category.pattern.test(article.title));
-    if (!context) continue;
-    const product = candidates.find(product => product.category === context.id)
-      || candidates.find(product => product.category === 'CATALOG')
-      || (context.id === 'CONCERT' && candidates.find(product => product.category === 'ALBUM'));
-    if (!product) continue;
-    picks.push({ id: article.url + '#' + product.id, artistId, article, product,
-      category: context.label,
-      reason: product.category === 'CATALOG'
-        ? context.label + ' 소식을 확인한 뒤 해당 아티스트의 공식 상품 목록을 둘러볼 수 있습니다.'
-        : product.category === 'ALBUM' && context.id === 'CONCERT'
-          ? '공연 소식과 함께 같은 아티스트의 음악을 살펴볼 수 있도록 등록 음반을 연결했습니다.'
-          : '기사 제목에서 확인한 ' + context.label + ' 맥락에 맞춰 같은 아티스트의 등록 상품을 연결했습니다.',
-    });
+    const recommendation = recommendProduct(artistId, aliases[artistId]?.[0] || artistId, article, catalog);
+    if (!recommendation) continue;
+    picks.push({ id: article.url + '#' + recommendation.product.id, artistId, article, ...recommendation });
     if (picks.length === 4) break;
   }
   return picks;
@@ -76,19 +58,33 @@ async function update() {
   const goods = await readJson('src/data/goods_catalog.json');
   const albums = await readJson('src/data/best_albums.json');
   const albumArtists = { 'alb-01': 'bts', 'alb-02': 'seventeen', 'alb-03': 'illit', 'alb-04': 'enhypen', 'alb-05': 'le_sserafim', 'alb-06': 'seventeen', 'alb-07': 'bts', 'alb-08': 'newjeans' };
-  const catalog = goods.map(product => ({ ...product, artistId: 'seventeen' }));
+  const catalog = goods.map(product => ({ ...product, artistId: 'seventeen',
+    ...(product.id === 'g1' ? { connection: 'concert-lightstick' } : {}),
+    ...(product.id === 'g5' ? { connection: 'album', releaseName: 'HAPPY BURSTDAY', releaseTerms: ['HAPPY BURSTDAY', '해피 버스트데이'] } : {}),
+  }));
+  const releases = {
+    'alb-01': { releaseName: 'ARIRANG', releaseTerms: ['ARIRANG', '아리랑'] },
+    'alb-07': { releaseName: 'ARIRANG', releaseTerms: ['ARIRANG', '아리랑'] },
+    'alb-02': { releaseName: 'SEVENTEENTH HEAVEN', releaseTerms: ['SEVENTEENTH HEAVEN', '세븐틴스 헤븐'] },
+    'alb-03': { releaseName: 'MAMIHLAPINATAPAI', releaseTerms: ['MAMIHLAPINATAPAI'] },
+    'alb-04': { releaseName: 'ROMANCE : UNTOLD -daydream-', releaseTerms: ['ROMANCE : UNTOLD -daydream-', '로맨스 언톨드 데이드림'] },
+    'alb-05': { releaseName: 'Made My Night', releaseTerms: ['Made My Night'] },
+  };
   for (const album of albums) {
     if (!albumArtists[album.id]) continue;
     catalog.push({ id: album.id, artistId: albumArtists[album.id], name: album.title, category: 'ALBUM',
-      price: Number(album.price.replace(/,/g, '')), img: album.banner, path: '/album/' + album.id });
+      price: Number(album.price.replace(/,/g, '')), img: album.banner, path: '/album/' + album.id,
+      connection: 'album', ...(releases[album.id] || {}) });
   }
-  catalog.push({ id: 'txt-catalog', artistId: 'txt', name: 'TOMORROW X TOGETHER 공식 상품 목록',
-    category: 'CATALOG', price: null, img: null, productUrl: 'https://shop.weverse.io/en/shop/KRW/artists/3' });
+  catalog.push({ id: 'txt-perfect-storm-kit', artistId: 'txt', name: "9th Mini Album 'PERFECT STORM' (KiT Ver.)",
+    category: 'ALBUM', connection: 'album', releaseName: 'PERFECT STORM', releaseTerms: ['PERFECT STORM', '퍼펙트 스톰'],
+    price: null, img: 'https://cdn-contents.weverseshop.io/public/shop/2b144d8e412a47ddcd9bc06d4921080d.png?q=80&w=400',
+    productUrl: 'https://shop.weverse.io/en/shop/USD/artists/3/sales/70316' });
   const previous = await readJson(outputPath, { artists: {} });
-  const result = { schemaVersion: 1, checkedAt: new Date().toISOString(), artists: {} };
+  const result = { schemaVersion: 2, checkedAt: new Date().toISOString(), artists: {} };
   for (const artist of artists) {
     try {
-      const query = '"' + aliases[artist.id][0] + '" when:7d';
+      const query = '"' + aliases[artist.id][0] + '" (앨범 OR 음반 OR 콘서트 OR 투어 OR 발매 OR 차트) when:7d';
       const url = 'https://news.google.com/rss/search?q=' + encodeURIComponent(query) + '&hl=ko&gl=KR&ceid=KR:ko';
       const response = await fetch(url, { signal: AbortSignal.timeout(15000) });
       if (!response.ok) throw new Error('RSS HTTP ' + response.status);
@@ -101,7 +97,7 @@ async function update() {
       const old = previous.artists?.[artist.id];
       result.artists[artist.id] = { artistId: artist.id, name: artist.name, status: 'unavailable',
         collectedAt: old?.collectedAt || null, articleCount: old?.articleCount || 0,
-        items: (old?.items || []).filter(item => Date.parse(item.article?.publishedAt) >= Date.now() - WINDOW_MS) };
+        items: matchProducts(artist.id, (old?.items || []).map(item => item.article).filter(article => article && Date.parse(article.publishedAt) >= Date.now() - WINDOW_MS), catalog) };
       console.warn(artist.id + ': ' + error.message);
     }
   }
@@ -110,7 +106,7 @@ async function update() {
 }
 function test() {
   const now = Date.parse('2026-11-29T12:00:00Z');
-  const item = '<item><title><![CDATA[세븐틴 새 앨범 발매 - 뉴스]]></title><source>뉴스</source><pubDate>Sun, 29 Nov 2026 10:00:00 GMT</pubDate><link>https://example.com/news</link></item>';
+  const item = '<item><title><![CDATA[세븐틴 HAPPY BURSTDAY 앨범 발매 - 뉴스]]></title><source>뉴스</source><pubDate>Sun, 29 Nov 2026 10:00:00 GMT</pubDate><link>https://example.com/news</link></item>';
   const xml = '<rss><channel>' + item + item + '</channel></rss>';
   const articles = parseArticles(xml, 'seventeen', now);
   assert.equal(articles.length, 1);
@@ -118,12 +114,17 @@ function test() {
   assert.equal(parseArticles(xml, 'bts', now).length, 0);
   assert.equal(parseArticles(xml, 'seventeen', now + WINDOW_MS * 2).length, 0);
   assert.throws(() => parseArticles('<html>error</html>', 'seventeen', now));
-  const catalog = [{ id: 'wrong', artistId: 'bts', category: 'ALBUM' }, { id: 'right', artistId: 'seventeen', category: 'ALBUM' }];
+  const catalog = [{ id: 'wrong', artistId: 'bts', category: 'ALBUM' }, { id: 'right', artistId: 'seventeen', category: 'ALBUM', connection: 'album', name: 'HAPPY BURSTDAY', releaseName: 'HAPPY BURSTDAY', releaseTerms: ['HAPPY BURSTDAY'] }];
   assert.equal(matchProducts('seventeen', articles, catalog)[0].product.id, 'right');
   assert.equal(matchProducts('txt', articles, catalog).length, 0);
   assert.equal(matchProducts('seventeen', [{ ...articles[0], title: '세븐틴 컴백 관련 손실 논란' }], catalog).length, 0);
-  assert.equal(matchProducts('seventeen', [{ ...articles[0], title: '세븐틴 콘서트 발표' }], catalog)[0].product.id, 'right');
-  const differentNews = { ...articles[0], url: 'https://example.com/second', title: '세븐틴 정규 음반 빌보드 차트 진입' };
+  assert.equal(matchProducts('seventeen', [{ ...articles[0], title: '세븐틴 콘서트 발표' }], catalog).length, 0);
+  assert.equal(matchProducts('seventeen', [{ ...articles[0], title: '세븐틴 한국 일본 차트 석권' }], catalog).length, 0);
+  assert.equal(matchProducts('seventeen', [{ ...articles[0], title: '세븐틴 노출만 신경쓰기엔 아까운 무대' }], catalog).length, 0);
+  assert.equal(matchProducts('seventeen', [{ ...articles[0], title: '세븐틴 조슈아 화보 공개' }], catalog).length, 0);
+  assert.ok(matchProducts('seventeen', articles, catalog)[0].editorialTitle);
+  assert.notEqual(matchProducts('seventeen', articles, catalog)[0].editorialTitle, articles[0].title);
+  const differentNews = { ...articles[0], url: 'https://example.com/second', title: '세븐틴 HAPPY BURSTDAY 빌보드 차트 진입' };
   assert.equal(matchProducts('seventeen', [...articles, differentNews], catalog).length, 2);
   assert.equal(matchProducts('seventeen', [...articles, { ...articles[0], url: 'https://example.com/duplicate' }], catalog).length, 1);
   const fixture = (artistId, article) => ({ id: article.url, artistId, article, product: { id: 'p', artistId } });
@@ -136,7 +137,7 @@ function test() {
   assert.equal(selectCurationItems(feed, groups, 'seventeen', now).length, 2);
   assert.equal(selectCurationItems(feed, groups, 'all', now + WINDOW_MS * 2).length, 0);
   assert.equal(selectCurationItems({ artists: { seventeen: { items: 'invalid' } } }, groups, 'all', now).length, 0);
-  console.log('RSS freshness, distinct news, artist filtering and two-card selection passed');
+  console.log('Direct product relevance, neutral headlines, freshness and artist selection passed');
 }
 if (process.argv.includes('--test')) test();
 else await update();
