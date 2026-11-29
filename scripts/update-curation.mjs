@@ -47,6 +47,7 @@ export function matchProducts(artistId, articles, catalog) {
   const used = new Set();
   const picks = [];
   for (const article of articles) {
+    if (/소송|분쟁|손실|재판|혐의|사망|사고|논란|제쳤|누르고|고발|가처분|구속/.test(article.title)) continue;
     const context = categories.find(category => category.pattern.test(article.title));
     if (!context) continue;
     const product = candidates.find(product => product.category === context.id && !used.has(product.id))
@@ -120,6 +121,7 @@ function test() {
   const catalog = [{ id: 'wrong', artistId: 'bts', category: 'ALBUM' }, { id: 'right', artistId: 'seventeen', category: 'ALBUM' }];
   assert.equal(matchProducts('seventeen', articles, catalog)[0].product.id, 'right');
   assert.equal(matchProducts('txt', articles, catalog).length, 0);
+  assert.equal(matchProducts('seventeen', [{ ...articles[0], title: '세븐틴 컴백 관련 손실 논란' }], catalog).length, 0);
   assert.equal(matchProducts('seventeen', [{ ...articles[0], title: '세븐틴 콘서트 발표' }], catalog)[0].product.id, 'right');
   console.log('RSS freshness, deduplication, invalid responses and artist matching passed');
 }
