@@ -37,7 +37,7 @@ export default function CurationSection() {
         return response.json();
       })
       .then(data => {
-        if (data.schemaVersion !== 1 || !data.artists) throw new Error('Invalid curation feed');
+        if (data.schemaVersion !== 2 || !data.artists) throw new Error('Invalid curation feed');
         if (active) { setFeed(data); setFailed(false); }
       })
       .catch(() => { if (active) setFailed(true); })
@@ -50,7 +50,7 @@ export default function CurationSection() {
     .map(artist => feed?.artists?.[artist.id]).filter(Boolean);
   const collectedAt = entries.map(entry => entry.collectedAt).filter(Boolean).sort().pop();
   const articleCount = entries.reduce((total, entry) => total + (entry.articleCount || 0), 0);
-  const items = selectCurationItems(feed, artistsData, selection);
+  const items = selectCurationItems(feed, artistsData, selection).filter(item => item.relevanceVersion === 2 && item.editorialTitle && item.evidence?.matchedTerm);
   const stale = failed || entries.some(entry => entry.status === 'unavailable'
     || (entry.collectedAt && Date.now() - Date.parse(entry.collectedAt) > 8 * 60 * 60 * 1000));
 
@@ -77,7 +77,7 @@ export default function CurationSection() {
       </div>
       {stale && <Alert variant="warning" className="small">새 수집 결과를 확인하지 못했습니다. 마지막으로 확보한 최근 7일 데이터를 표시합니다.</Alert>}
       {!items.length && !loading && <div role="status" className="glow-card p-4 text-secondary">
-        {failed || entries.some(entry => entry.status === 'unavailable') || !entries.length ? '뉴스 수집에 연결하지 못했습니다. 잠시 후 다시 확인해 주세요.' : articleCount ? '최근 기사와 연결할 수 있는 등록 상품이 아직 없습니다.' : '최근 7일 내 확인된 기사가 없습니다.'}
+        {failed || entries.some(entry => entry.status === 'unavailable') || !entries.length ? '뉴스 수집에 연결하지 못했습니다. 잠시 후 다시 확인해 주세요.' : articleCount ? '최근 기사와 상품을 직접 연결할 근거를 확인하지 못했습니다.' : '최근 7일 내 확인된 기사가 없습니다.'}
       </div>}
       {!items.length && loading && <p role="status" className="text-secondary py-4">최근 뉴스와 상품을 확인하고 있습니다.</p>}
       {items.length === 1 && !loading && <p role="status" className="text-secondary small">현재 연결 가능한 소식은 1건입니다.</p>}
@@ -89,9 +89,13 @@ export default function CurationSection() {
               <Badge className="badge-ai">{item.category}</Badge>
               <small className="text-secondary">{formatDate(item.article.publishedAt)}</small>
             </div>
-            <h5 className="fw-bold text-white mb-2"><a className="text-white text-decoration-none" href={item.article.url} target="_blank" rel="noopener noreferrer">{item.article.title}</a></h5>
+            <h5 className="fw-bold text-white mb-2"><a className="text-white text-decoration-none" href={item.article.url} target="_blank" rel="noopener noreferrer">{item.editorialTitle}</a></h5>
             <a className="text-info small mb-3" href={item.article.url} target="_blank" rel="noopener noreferrer">{item.article.publisher || '기사'} 원문 <FaExternalLinkAlt size={10} /></a>
-            <p className="text-secondary small mb-4">{item.reason}</p>
+            <p className="text-secondary small mb-3">{item.reason}</p>
+            <details className="text-secondary small mb-4">
+              <summary className="mb-2" style={{ cursor: 'pointer' }}>근거 기사 보기</summary>
+              <a href={item.article.url} target="_blank" rel="noopener noreferrer" className="text-secondary">{item.article.title}</a>
+            </details>
             <div className="mt-auto p-3 bg-black rounded d-flex align-items-center gap-3">
               <ProductImage key={item.product.img || item.product.id} product={item.product} />
               <div className="flex-grow-1">
@@ -100,7 +104,7 @@ export default function CurationSection() {
               </div>
             </div>
             <div className="d-flex justify-content-between align-items-center gap-2 border-top border-secondary mt-3 pt-3">
-              <small className="text-secondary">기사 제목 기반 상품 연결</small>
+              <small className="text-secondary">{item.evidence.label}</small>
               <Button as={item.product.path ? Link : 'a'} to={item.product.path} href={item.product.productUrl} target={item.product.path ? undefined : '_blank'} rel="noopener noreferrer" variant="outline-info" size="sm" className="rounded-pill">{item.product.category === 'CATALOG' ? '공식 상품 목록' : '상품 보기'}</Button>
             </div>
           </article>
