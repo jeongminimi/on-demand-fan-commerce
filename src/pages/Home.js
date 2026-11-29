@@ -1,6 +1,6 @@
-import { readCartStorage } from "../utils/cartStorage";
+import CurationSection from "../components/CurationSection";
 // 1. React & Core Hooks
-import React, { useState, useEffect, useCallback } from "react";
+import React, { useState } from "react";
 import { useNavigate } from "react-router-dom";
 // 2. UI Components (React Bootstrap)
 import {
@@ -10,7 +10,6 @@ import {
   Carousel,
   Badge,
   Button,
-  Spinner,
 } from "react-bootstrap";
 
 // 3. Icons (Font Awesome)
@@ -22,22 +21,16 @@ import {
   FaChevronRight,
   FaCommentDots,
   FaCrown,
-  FaExternalLinkAlt,
-  FaFire,
   FaHeart,
   FaLock,
   FaMagic,
   FaPlayCircle,
-  FaQuoteLeft,
-  FaSyncAlt,
 } from "react-icons/fa";
 
 // 4. Local Data (JSON)
 import artistsData from "../data/artists.json";
 import sliderItems from "../data/slider_items.json";
 import bestAlbums from "../data/best_albums.json";
-import fallbackCurationData from "../data/seventeen_curation.json";
-import goodsCatalog from "../data/goods_catalog.json";
 
 // 💡 배포 경로(/on-demand-fan-commerce)와 로컬 경로를 자동 판별해 이미지 404를 방지하는 헬퍼 함수
 const getAssetPath = (path) => {
@@ -74,144 +67,9 @@ export default function Home() {
   };
 
   // ==========================================
-  // [State] 2. n8n 실시간 AI 큐레이션 연동 상태
-  // ==========================================
-  const [curationItems, setCurationItems] = useState(fallbackCurationData);
-  const [isLoading, setIsLoading] = useState(false);
-  const [lastSyncTime, setLastSyncTime] = useState("최근 동기화 완료");
-
-  // n8n 상시 가동 엔드포인트 URL
-  const N8N_WEBHOOK_URL = `${process.env.REACT_APP_N8N_BASE_URL || "https://jmlee91.app.n8n.cloud/webhook"}/curation`;
-
-  // 현재 슬라이더에서 선택된 아티스트 (사용자 관심 신호)
+  // 현재 선택한 아티스트의 뉴스·상품 연결 결과를 표시합니다.
   const selectedArtist = artistsData[activeStarIdx] || artistsData[0];
 
-  // n8n 데이터 비동기 호출 함수
-  // 선택 아티스트 + 장바구니를 사용자 신호로 보내고, AI가 카탈로그에서 고른 상품만 표시
-  const fetchN8nCurationData = useCallback(
-    async (artist, signal) => {
-      if (!N8N_WEBHOOK_URL) return;
-
-      let cart = [];
-      try {
-        cart = JSON.parse(readCartStorage() || "[]");
-      } catch (e) {
-        cart = [];
-      }
-
-      try {
-        setIsLoading(true);
-        const res = await fetch(N8N_WEBHOOK_URL, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            artist: artist?.name || "세븐틴",
-            artistId: artist?.id || "",
-            cart: cart.map(({ id, title, quantity, badges }) => ({
-              id,
-              title,
-              quantity,
-              badges,
-            })),
-            catalog: goodsCatalog.map(({ id, name, category, price, artist }) => ({
-              id,
-              name,
-              category,
-              price,
-              artist,
-            })),
-          }),
-          signal,
-        });
-
-        if (res.ok) {
-          const data = await res.json();
-          const rawList = data.recommendedGoods || [];
-
-          // AI 생성 데이터와 goods_catalog.json 마스터 데이터 클라이언트 조인
-          // 💡 카탈로그에 없는 id는 다른 상품으로 대체하지 않고 제외
-          const formattedItems = rawList.map((aiItem) => {
-            const catalogItem = goodsCatalog.find((g) => g.id === aiItem.id);
-            if (!catalogItem) return null;
-
-            const name = catalogItem.name || aiItem.name || "세븐틴 공식 MD";
-            const price = catalogItem.price
-              ? Number(catalogItem.price).toLocaleString()
-              : "49,000";
-            const image =
-              catalogItem.img ||
-              catalogItem.image ||
-              aiItem.img ||
-              "https://images.unsplash.com/photo-1514525253161-7a46d19cd819?w=400&auto=format&fit=crop&q=80";
-            const link =
-              catalogItem.productUrl ||
-              aiItem.link ||
-              "https://weverseshop.io/";
-
-            return {
-              ...aiItem,
-              id: catalogItem.id,
-              headline:
-                aiItem.headline ||
-                data.headline ||
-                "실시간 활동 기반 맞춤 큐레이션",
-              category_badge:
-                aiItem.category_badge || data.contextKeyword || "AI REALTIME",
-              source: data.source || "n8n AI 분석",
-              reason: aiItem.reason || aiItem.quote || "최신 활동 맞춤 아이템",
-              quote: aiItem.reason || aiItem.quote || "최신 활동 맞춤 아이템",
-              product: {
-                id: catalogItem.id || aiItem.id,
-                name: name,
-                title: name,
-                price: price,
-                formattedPrice: `₩${price}`,
-                img: image,
-                image: image,
-                thumbnail: image,
-                link: link,
-                tag: catalogItem.category || "MD PICK",
-              },
-            };
-          }).filter(Boolean);
-
-          if (formattedItems.length > 0) {
-            setCurationItems(formattedItems);
-            setLastSyncTime(new Date().toLocaleTimeString());
-          }
-        } else {
-          console.warn(`n8n 서버 응답 오류: 상태 코드 ${res.status}`);
-        }
-      } catch (err) {
-        if (err.name === "AbortError") return;
-        console.warn(
-          "n8n 실시간 연동 실패, 기본 캐싱 데이터를 유지합니다.",
-          err,
-        );
-      } finally {
-        // 💡 새 요청으로 취소된 경우 로딩 상태는 새 요청이 관리
-        if (!signal?.aborted) setIsLoading(false);
-      }
-    },
-    [N8N_WEBHOOK_URL],
-  );
-
-  // 아티스트 선택이 바뀌면 잠시 기다렸다가(연속 클릭 방지) 추천 재요청
-  useEffect(() => {
-    const controller = new AbortController();
-    const timer = setTimeout(
-      () => fetchN8nCurationData(selectedArtist, controller.signal),
-      600,
-    );
-    return () => {
-      clearTimeout(timer);
-      controller.abort();
-    };
-  }, [fetchN8nCurationData, selectedArtist]);
-
-  // ==========================================
-  // [Static] 3. 팬 소통 퀵 메뉴 (6종)
-  // ==========================================
   const quickMenus = [
     {
       icon: <FaBroadcastTower size={23} className="text-danger" />,
@@ -630,169 +488,7 @@ export default function Home() {
           </Row>
         </section>
 
-        {/* 6. SECTION 3: AI 추천 굿즈 */}
-        <section id="ai-curation" className="mb-5 pt-4">
-          <div className="d-flex flex-column flex-md-row justify-content-between align-items-md-end mb-4 gap-2">
-            <div>
-              <div className="d-flex align-items-center gap-2 mb-1">
-                <FaFire className="text-danger" />
-                <span className="text-primary text-uppercase fw-bold small">
-                  Merch smart-picked just for you
-                </span>
-              </div>
-              <h2 className="fw-bold text-white mb-0">Algorithm's Choice</h2>
-            </div>
-
-            <div className="d-flex align-items-center gap-3">
-              <span className="text-secondary small">
-                마지막 자동 수집:{" "}
-                <strong className="text-light">{lastSyncTime}</strong>
-              </span>
-              <Button
-                variant="outline-secondary"
-                size="sm"
-                className="rounded-circle p-2 text-info border-secondary"
-                onClick={() => fetchN8nCurationData(selectedArtist)}
-                title="데이터 새로고침"
-              >
-                <FaSyncAlt size={12} className={isLoading ? "fa-spin" : ""} />
-              </Button>
-            </div>
-          </div>
-
-          {isLoading ? (
-            <div className="text-center py-5">
-              <Spinner animation="border" variant="primary" />
-              <p className="text-secondary small mt-2">
-                n8n에서 정제된 최신 굿즈 큐레이션을 불러오는 중...
-              </p>
-            </div>
-          ) : (
-            <Row xs={1} md={2} className="g-4">
-              {curationItems.map((item, idx) => {
-                const targetProduct = item.product || item;
-                const productName =
-                  targetProduct.name || targetProduct.title || "세븐틴 공식 MD";
-                const productImg =
-                  targetProduct.img ||
-                  targetProduct.image ||
-                  targetProduct.imageUrl ||
-                  "https://images.unsplash.com/photo-1514525253161-7a46d19cd819?w=400&auto=format&fit=crop&q=80";
-                const productPrice = targetProduct.price
-                  ? targetProduct.price
-                      .toString()
-                      .replace(/\B(?=(\d{3})+(?!\d))/g, ",")
-                  : "49,000";
-                const productTag = targetProduct.tag || "MD PICK";
-                const productLink =
-                  targetProduct.link ||
-                  targetProduct.productUrl ||
-                  "https://weverseshop.io/";
-                const quoteText =
-                  item.quote ||
-                  item.reason ||
-                  "팬덤 트렌드 및 최신 활동 맞춤 아이템";
-                const headlineText =
-                  item.headline || "실시간 활동 기반 맞춤 큐레이션";
-
-                return (
-                  <Col key={item.id || idx}>
-                    <div className="glow-card p-4 h-100 d-flex flex-column justify-content-between">
-                      <div>
-                        {/* 상단 뱃지 & 출처 */}
-                        <div className="d-flex justify-content-between align-items-center mb-2">
-                          <Badge className="badge-ai px-2.5 py-1">
-                            {item.category_badge || "AI REALTIME"}
-                          </Badge>
-                          <small className="text-secondary">
-                            {item.source || "n8n Gemini 분석"}
-                          </small>
-                        </div>
-
-                        {/* 헤드라인 */}
-                        <h5 className="fw-bold text-white mt-3 mb-3">
-                          {headlineText}
-                        </h5>
-
-                        {/* 상단: AI 추천 이유 인용구 박스 */}
-                        <div className="p-3 bg-black rounded border border-secondary mb-3 d-flex gap-2">
-                          <FaQuoteLeft className="text-info fs-5 flex-shrink-0 mt-1" />
-                          <p className="mb-0 text-light small fst-italic">
-                            "{quoteText}"
-                          </p>
-                        </div>
-
-                        {/* 하단: 상품 정보 박스 */}
-                        <div
-                          className="p-3 bg-black rounded border border-secondary d-flex align-items-center gap-3"
-                          style={{
-                            cursor: "pointer",
-                            transition: "border-color 0.2s",
-                          }}
-                          onClick={() => window.open(productLink, "_blank")}
-                          title="클릭 시 공식 구매 페이지로 이동"
-                        >
-                          <img
-                            src={getAssetPath(productImg)}
-                            alt={productName}
-                            className="rounded"
-                            style={{
-                              width: "70px",
-                              height: "70px",
-                              objectFit: "cover",
-                              backgroundColor: "#1a1a1a",
-                            }}
-                            onError={(e) => {
-                              e.target.src =
-                                "https://images.unsplash.com/photo-1514525253161-7a46d19cd819?w=400&auto=format&fit=crop&q=80";
-                            }}
-                          />
-                          <div className="flex-grow-1 overflow-hidden">
-                            <div className="d-flex justify-content-between align-items-center mb-1">
-                              <Badge bg="secondary" className="small">
-                                {productTag}
-                              </Badge>
-                              <span className="text-info fw-bold small">
-                                ₩{productPrice}
-                              </span>
-                            </div>
-                            <h6 className="fw-bold text-white mb-1 text-truncate">
-                              {productName}
-                            </h6>
-                            <p
-                              className="text-secondary small mb-0 text-truncate"
-                              style={{ fontSize: "0.8rem" }}
-                            >
-                              클릭 시 공식 구매처로 연결됩니다
-                            </p>
-                          </div>
-                        </div>
-                      </div>
-                      {/* 하단 푸터 버튼 */}
-                      <div className="pt-3 mt-3 border-top border-secondary d-flex justify-content-between align-items-center">
-                        <span
-                          className="text-secondary small"
-                          style={{ fontSize: "0.75rem" }}
-                        >
-                          ● n8n Git Commit 연동 완료
-                        </span>
-                        <Button
-                          href={productLink}
-                          target="_blank"
-                          variant="outline-info"
-                          size="sm"
-                          className="rounded-pill d-flex align-items-center gap-1"
-                        >
-                          on-demand Shop 구매 <FaExternalLinkAlt size={11} />
-                        </Button>
-                      </div>
-                    </div>
-                  </Col>
-                );
-              })}
-            </Row>
-          )}
-        </section>
+        <CurationSection artist={selectedArtist} />
       </Container>
       {/* 7. FOOTER */}
       <footer
