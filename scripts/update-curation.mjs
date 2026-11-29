@@ -50,14 +50,17 @@ export function matchProducts(artistId, articles, catalog) {
     const context = categories.find(category => category.pattern.test(article.title));
     if (!context) continue;
     const product = candidates.find(product => product.category === context.id && !used.has(product.id))
-      || candidates.find(product => product.category === 'CATALOG' && !used.has(product.id));
+      || candidates.find(product => product.category === 'CATALOG' && !used.has(product.id))
+      || (context.id === 'CONCERT' && candidates.find(product => product.category === 'ALBUM' && !used.has(product.id)));
     if (!product) continue;
     used.add(product.id);
     picks.push({ id: article.url + '#' + product.id, artistId, article, product,
       category: context.label,
       reason: product.category === 'CATALOG'
         ? context.label + ' 소식을 확인한 뒤 해당 아티스트의 공식 상품 목록을 둘러볼 수 있습니다.'
-        : '기사 제목에서 확인한 ' + context.label + ' 맥락에 맞춰 같은 아티스트의 등록 상품을 연결했습니다.',
+        : product.category === 'ALBUM' && context.id === 'CONCERT'
+          ? '공연 소식과 함께 같은 아티스트의 음악을 살펴볼 수 있도록 등록 음반을 연결했습니다.'
+          : '기사 제목에서 확인한 ' + context.label + ' 맥락에 맞춰 같은 아티스트의 등록 상품을 연결했습니다.',
     });
     if (picks.length === 4) break;
   }
@@ -117,6 +120,7 @@ function test() {
   const catalog = [{ id: 'wrong', artistId: 'bts', category: 'ALBUM' }, { id: 'right', artistId: 'seventeen', category: 'ALBUM' }];
   assert.equal(matchProducts('seventeen', articles, catalog)[0].product.id, 'right');
   assert.equal(matchProducts('txt', articles, catalog).length, 0);
+  assert.equal(matchProducts('seventeen', [{ ...articles[0], title: '세븐틴 콘서트 발표' }], catalog)[0].product.id, 'right');
   console.log('RSS freshness, deduplication, invalid responses and artist matching passed');
 }
 if (process.argv.includes('--test')) test();
