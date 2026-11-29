@@ -10,7 +10,7 @@ export function recommendProduct(artistId, artistName, article, catalog) {
   if (musicNews.test(article.title)) {
     for (const product of products) {
       if (product.connection !== 'album' || !product.releaseName) continue;
-      const term = (product.releaseTerms || []).find(term => normalize(term).length >= 4 && title.includes(normalize(term)));
+      const term = (product.releaseTerms || []).find(term => normalize(term).length >= 3 && title.includes(normalize(term)));
       if (!term) continue;
       const chart = /차트|빌보드|chart|billboard/i.test(article.title);
       return {
