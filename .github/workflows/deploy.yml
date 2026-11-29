@@ -1,7 +1,9 @@
-name: Build and deploy On-Demand Fan Commerce
+name: Collect news and deploy On-Demand Fan Commerce
 on:
   push:
     branches: [main]
+  schedule:
+    - cron: '0 */6 * * *'
   workflow_dispatch:
 permissions:
   contents: read
@@ -17,6 +19,19 @@ jobs:
         with:
           node-version: 22
           cache: npm
+      - uses: actions/cache/restore@v4
+        with:
+          path: public/data/curation.json
+          key: curation-${{ github.run_id }}
+          restore-keys: curation-
+      - name: Test news parsing and artist matching
+        run: node scripts/update-curation.mjs --test
+      - name: Collect recent artist news
+        run: node scripts/update-curation.mjs
+      - uses: actions/cache/save@v4
+        with:
+          path: public/data/curation.json
+          key: curation-${{ github.run_id }}
       - run: npm install --no-audit --no-fund
       - run: npm run build
         env:
