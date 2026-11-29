@@ -178,7 +178,7 @@ div:has(> .quick-menu-grid) {
 
 
 /* =========================================================================
-퀵 메뉴: 위버스 스타일 원형(Circle) UI
+퀵 메뉴: demand 스타일 원형(Circle) UI
    ========================================================================= */
 
 .quick-menu-grid {
@@ -492,8 +492,8 @@ div:has(> .quick-menu-grid) {
   margin-top: 4px;
 }
 
-/* 위버스 스타일 뱃지 태그 */
-.weverse-tag-pickup {
+/* demand 스타일 뱃지 태그 */
+.demand-tag-pickup {
   display: inline-flex;
   align-items: center;
   padding: 2px 6px;
@@ -505,7 +505,7 @@ div:has(> .quick-menu-grid) {
   line-height: 1;
 }
 
-.weverse-tag-benefit {
+.demand-tag-benefit {
   display: inline-flex;
   align-items: center;
   padding: 2px 6px;
@@ -523,7 +523,7 @@ div:has(> .quick-menu-grid) {
 
 
 /* =========================================================================
-   위버스샵 스타일 앨범 상품 상세 및 뱃지 UI
+   on-demand Shop 스타일 앨범 상품 상세 및 뱃지 UI
    ========================================================================= */
 .album-shop-body {
   display: flex;
@@ -538,7 +538,7 @@ div:has(> .quick-menu-grid) {
 }
 
 /* 파란색 아웃라인 PICKUP 뱃지 */
-.weverse-tag-pickup {
+.demand-tag-pickup {
   display: inline-block;
   padding: 1px 6px;
   font-size: 0.65rem;
@@ -550,7 +550,7 @@ div:has(> .quick-menu-grid) {
 }
 
 /* 핑크/자주색 아웃라인 특전제공 뱃지 */
-.weverse-tag-benefit {
+.demand-tag-benefit {
   display: inline-block;
   padding: 1px 6px;
   font-size: 0.65rem;

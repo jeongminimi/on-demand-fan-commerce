@@ -45,7 +45,7 @@ n8n에 연결할 수 없는 환경(서버 중지, 네트워크 오류)에서도 
 #### 1) 폴더 및 데이터 구조
 
 ```
-weversshop/
+on-demand-fan-commerce/
 ├── n8n/                           # n8n 워크플로우 정의 (Import from File 용)
 │   ├── setup-cache-tables.workflow.json   # 캐시 Data Table 생성 (1회 실행)
 │   ├── member-news.workflow.json          # 멤버 뉴스 브리핑
@@ -156,7 +156,7 @@ weversshop/
   - 앨범 순회 안에서 `album.thumbs.map`, `album.badges.map`을 중첩 매핑해 복합 카드 UI를 구성했습니다.
   - `getAssetPath()`가 외부 URL, `data:` URI, 로컬 상대 경로를 판별하고 `PUBLIC_URL`을 조합해 배포 환경 이미지 깨짐을 방지합니다.
   - 뱃지 문자열(`PICKUP` / `BENEFIT`)에 따라 스타일을 조건부 적용합니다.
-- **라우팅:** 카드 클릭 시 `/album/:id`로 이동하고, 상세 화면은 `useParams()`로 JSON과 매칭합니다. 상세 화면의 장바구니 담기는 `localStorage(contextverse_cart)`에 저장되며, **이 장바구니가 Algorithm's Choice의 개인화 신호**가 됩니다.
+- **라우팅:** 카드 클릭 시 `/album/:id`로 이동하고, 상세 화면은 `useParams()`로 JSON과 매칭합니다. 상세 화면의 장바구니 담기는 `localStorage(demand_cart)`에 저장되며, **이 장바구니가 Algorithm's Choice의 개인화 신호**가 됩니다.
 
 #### 6) 알고리즘 추천 MD (Algorithm's Choice, `#ai-curation`) ⭐ 핵심 쇼케이스
 

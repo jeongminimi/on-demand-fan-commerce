@@ -1,3 +1,4 @@
+import { CART_STORAGE_KEY, readCartStorage } from "../utils/cartStorage";
 import React, { useState, useEffect } from 'react';
 import { Container, Row, Col, Card, Button, Table } from 'react-bootstrap';
 import { useNavigate, Link } from 'react-router-dom';
@@ -9,14 +10,14 @@ export default function Cart() {
 
   // 로컬스토리지에서 장바구니 데이터 로드
   useEffect(() => {
-    const saved = JSON.parse(localStorage.getItem('contextverse_cart') || '[]');
+    const saved = JSON.parse(readCartStorage() || '[]');
     setCartItems(saved);
   }, []);
 
   // 장바구니 갱신 헬퍼
   const updateStorage = (newItems) => {
     setCartItems(newItems);
-    localStorage.setItem('contextverse_cart', JSON.stringify(newItems));
+    localStorage.setItem(CART_STORAGE_KEY, JSON.stringify(newItems));
   };
 
   // 수량 조절

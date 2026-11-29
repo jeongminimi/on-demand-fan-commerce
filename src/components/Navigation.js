@@ -16,6 +16,7 @@ export default function Navigation() {
 
   return (
     <Navbar
+      expand="lg"
       bg="dark"
       variant="dark"
       sticky="top"
@@ -32,7 +33,7 @@ export default function Navigation() {
           <span className="p-1.5 rounded bg-primary bg-opacity-25 text-primary d-inline-flex">
             <FaMagic size={16} />
           </span>
-          <span style={{ letterSpacing: "-0.5px" }}>Weverse</span>
+          <span style={{ letterSpacing: "-0.5px" }}>demand</span>
         </Navbar.Brand>
 
         <Navbar.Toggle aria-controls="navbar-nav" />

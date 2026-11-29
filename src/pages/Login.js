@@ -52,7 +52,7 @@ export default function Login() {
           >
             <div className="d-flex justify-content-center align-items-center gap-1.5 mb-1">
               <FaCrown size={15} style={{ color: '#eab308' }} />
-              <span className="fw-bold text-white small">Weverse Membership Only</span>
+              <span className="fw-bold text-white small">demand Membership Only</span>
             </div>
             <p className="text-secondary small mb-0" style={{ fontSize: '0.74rem' }}>
               공식 멤버십 독점 피드 및 티켓 선예매는 로그인 후 이용 가능합니다.
@@ -65,7 +65,7 @@ export default function Login() {
               <Badge className="badge-ai px-3 py-1 rounded-pill mb-2">
                 Single Sign-On
               </Badge>
-              <h3 className="fw-bold text-white mb-1">Weverse Account</h3>
+              <h3 className="fw-bold text-white mb-1">demand Account</h3>
               <p className="text-secondary small">하나의 계정으로 모든 아티스트와 소통하세요.</p>
             </div>
 

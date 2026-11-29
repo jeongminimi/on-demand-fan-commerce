@@ -1,3 +1,4 @@
+import { CART_STORAGE_KEY, readCartStorage } from "../utils/cartStorage";
 // 1. React & Hooks
 import React, { useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
@@ -65,7 +66,7 @@ export default function AlbumDetail() {
   // 장바구니 로컬스토리지 저장 함수
   const saveToCart = () => {
     const existingCart = JSON.parse(
-      localStorage.getItem("contextverse_cart") || "[]",
+      readCartStorage() || "[]",
     );
     const existingIndex = existingCart.findIndex(
       (item) => item.id === album.id,
@@ -85,7 +86,7 @@ export default function AlbumDetail() {
       });
     }
 
-    localStorage.setItem("contextverse_cart", JSON.stringify(existingCart));
+    localStorage.setItem(CART_STORAGE_KEY, JSON.stringify(existingCart));
   };
 
   // 장바구니 담기 핸들러
@@ -199,7 +200,7 @@ export default function AlbumDetail() {
                 </Badge>
               ))}
               <span className="text-secondary small">
-                공식 음반 · Weverse Shop Certified
+                공식 음반 · on-demand Shop Collection
               </span>
             </div>
 

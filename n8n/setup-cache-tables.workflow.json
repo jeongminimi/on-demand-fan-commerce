@@ -1,6 +1,6 @@
 {
   "id": "WvsCacheSetup001",
-  "name": "Weversshop - Setup Cache Tables (1회 실행)",
+  "name": "On-Demand Fan Commerce - Setup Cache Tables (1회 실행)",
   "active": false,
   "settings": {
     "executionOrder": "v1"

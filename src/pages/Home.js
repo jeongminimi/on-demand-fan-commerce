@@ -1,3 +1,4 @@
+import { readCartStorage } from "../utils/cartStorage";
 // 1. React & Core Hooks
 import React, { useState, useEffect, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
@@ -38,7 +39,7 @@ import bestAlbums from "../data/best_albums.json";
 import fallbackCurationData from "../data/seventeen_curation.json";
 import goodsCatalog from "../data/goods_catalog.json";
 
-// 💡 배포 경로(/Weversshop)와 로컬 경로를 자동 판별해 이미지 404를 방지하는 헬퍼 함수
+// 💡 배포 경로(/on-demand-fan-commerce)와 로컬 경로를 자동 판별해 이미지 404를 방지하는 헬퍼 함수
 const getAssetPath = (path) => {
   if (!path) return "";
   if (
@@ -93,7 +94,7 @@ export default function Home() {
 
       let cart = [];
       try {
-        cart = JSON.parse(localStorage.getItem("contextverse_cart") || "[]");
+        cart = JSON.parse(readCartStorage() || "[]");
       } catch (e) {
         cart = [];
       }
@@ -253,7 +254,7 @@ export default function Home() {
       badge: "EVENT",
       badgeColor: "danger",
       title: "SEVENTEEN 11th Mini Album 컴백 기념 공식 팬사인회 응모",
-      desc: "위버스 단독 미공개 포토카드 증정 및 실시간 럭키드로우 진행 중",
+      desc: "on-demand Shop 단독 미공개 포토카드 증정 및 실시간 럭키드로우 진행 중",
       bgGradient: "linear-gradient(135deg, #1e1b4b 0%, #0f172a 100%)",
       btnText: "응모하기",
       link: "/login",
@@ -513,7 +514,7 @@ export default function Home() {
                         {promo.badge}
                       </Badge>
                       <span className="text-secondary small font-monospace">
-                        ContextVerse Notice
+                        On-Demand Fan Commerce Notice
                       </span>
                     </div>
                     <h5 className="fw-bold text-white mb-0 mt-1">
@@ -552,7 +553,7 @@ export default function Home() {
               Explore Best Albums
             </h2>
             <p className="text-secondary small mt-1">
-              앨범 카드를 클릭하면 위버스샵 판매 상세 페이지로 바로 연결됩니다.
+              앨범 카드를 클릭하면 on-demand Shop 판매 상세 페이지로 바로 연결됩니다.
             </p>
           </div>
 
@@ -614,8 +615,8 @@ export default function Home() {
                           key={bIdx}
                           className={
                             badge === "PICKUP"
-                              ? "weverse-tag-pickup"
-                              : "weverse-tag-benefit"
+                              ? "demand-tag-pickup"
+                              : "demand-tag-benefit"
                           }
                         >
                           {badge}
@@ -782,7 +783,7 @@ export default function Home() {
                           size="sm"
                           className="rounded-pill d-flex align-items-center gap-1"
                         >
-                          위버스샵 구매 <FaExternalLinkAlt size={11} />
+                          on-demand Shop 구매 <FaExternalLinkAlt size={11} />
                         </Button>
                       </div>
                     </div>
@@ -800,7 +801,7 @@ export default function Home() {
       >
         <Container className="text-center text-secondary small">
           <p className="mb-1 fw-semibold text-light">
-            ContextVerse / WeverseAI Marketplace Portfolio
+            On-Demand Fan Commerce / DemaandAI Marketplace Portfolio
           </p>
           <p className="mb-2">
             Powered by React, Bootstrap & n8n AI Automated Context Pipeline
